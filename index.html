@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Week 10 – UNESCO Heritage Interactive Visualisation</title>
+  <script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f8f9fa;
+      text-align: center;
+      margin: 20px;
+    }
+    h1 { margin-bottom: 18px; }
+    #vis { display: flex; flex-direction: column; align-items: center; }
+
+    /* Responsive design for smaller screens */
+    @media (max-width: 1000px) {
+      svg[width] { width: 95% !important; height: auto !important; }
+    }
+  </style>
+</head>
+
+<body>
+<h1>UNESCO World Heritage Sites – Interactive Visualisation</h1>
+<h2>Explore UNESCO sites by type and compare top 10 countries</h2>
+
+<div id="vis"></div>
+
+<script type="text/javascript">
+const spec = {
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "vconcat": [
+
+    /* ---------- MAP VISUALISATION ---------- */
+    {
+      "width": 900,
+      "height": 480,
+      "title": "Global distribution of UNESCO World Heritage Sites (by Type)",
+      "projection": {"type": "equalEarth"},
+      "layer": [
+
+        /* Ocean background (full sphere) */
+        {
+          "data": {"sphere": true},
+          "mark": {"type": "geoshape", "fill": "#a9d1f7", "stroke": null}
+        },
+
+        /* Graticule lines (latitude/longitude grid) */
+        {
+          "data": {"graticule": {"step": [10, 10]}},
+          "mark": {"type": "geoshape", "stroke": "white", "strokeWidth": 0.3, "fill": null}
+        },
+
+        /* Base world map (TopoJSON countries) */
+        {
+          "data": {
+            "url": "https://raw.githubusercontent.com/vega/vega-datasets/master/data/world-110m.json",
+            "format": {"type": "topojson", "feature": "countries"}
+          },
+          "mark": {"type": "geoshape", "fill": "#e6e6e6", "stroke": "white"}
+        },
+
+        /* Annotation circle — Italy (outline only) */
+        {
+          "data": {"values": [{"lon": 12.5674, "lat": 41.8719}]},
+          "mark": {"type": "circle", "filled": false, "stroke": "#2a9d8f", "strokeWidth": 3, "opacity": 0.95},
+          "encoding": {
+            "longitude": {"field": "lon"},
+            "latitude": {"field": "lat"},
+            "size": {"value": 14000}
+          }
+        },
+
+        /* Annotation circle — China (outline only) */
+        {
+          "data": {"values": [{"lon": 104.1954, "lat": 35.8617}]},
+          "mark": {"type": "circle", "filled": false, "stroke": "#e76f51", "strokeWidth": 3, "opacity": 0.95},
+          "encoding": {
+            "longitude": {"field": "lon"},
+            "latitude": {"field": "lat"},
+            "size": {"value": 20000}
+          }
+        },
+
+        /* UNESCO site points (on top of map) */
+        {
+          "data": {
+            "url": "https://raw.githubusercontent.com/popozii/FIT3179A2/main/whc-sites-2025.csv"
+          },
+          "mark": {"type": "circle", "filled": true, "stroke": "white", "strokeWidth": 0.6},
+          "params": [{
+            "name": "heritageType",
+            "select": {"type": "point", "fields": ["category"]},
+            "bind": "legend"
+          }],
+          "encoding": {
+            "longitude": {"field": "longitude", "type": "quantitative"},
+            "latitude": {"field": "latitude", "type": "quantitative"},
+            "color": {
+              "field": "category", "type": "nominal",
+              "title": "Type of Heritage",
+              "scale": {"scheme": "set2"}
+            },
+            "opacity": {"condition": {"param": "heritageType", "value": 0.95}, "value": 0.15},
+            "size": {"value": 45},
+            "tooltip": [
+              {"field": "name", "title": "Site"},
+              {"field": "states_name_en", "title": "Country"},
+              {"field": "category", "title": "Type"},
+              {"field": "date_inscribed", "title": "Year"}
+            ]
+          }
+        },
+
+        /* Italy label (slightly offset to top-right; dx/dy adjust label position) */
+        {
+          "data": {"values": [{"lon": 14.3, "lat": 44.2, "text": "Italy — many heritage sites"}]},
+          "mark": {"type": "text", "fontSize": 12, "fontWeight": 600, "color": "#264653", "dx": 6, "dy": -6},
+          "encoding": {
+            "longitude": {"field": "lon"},
+            "latitude": {"field": "lat"},
+            "text": {"field": "text"}
+          }
+        },
+
+        /* China label (slightly offset to top-right) */
+        {
+          "data": {"values": [{"lon": 116.5, "lat": 38.5, "text": "China — large number of sites"}]},
+          "mark": {"type": "text", "fontSize": 12, "fontWeight": 600, "color": "#264653", "dx": 6, "dy": -6},
+          "encoding": {
+            "longitude": {"field": "lon"},
+            "latitude": {"field": "lat"},
+            "text": {"field": "text"}
+          }
+        }
+
+      ]
+    },
+
+    /* ---------- BAR CHART VISUALISATION ---------- */
+    {
+      "width": 900,
+      "height": 420,
+      "title": "Top 10 Countries by Number of UNESCO Heritage Sites",
+      "data": {
+        "url": "https://raw.githubusercontent.com/popozii/FIT3179A2/main/whc-sites-2025.csv"
+      },
+      "transform": [
+        {"aggregate": [{"op": "count", "as": "count"}], "groupby": ["states_name_en"]},
+        {"window": [{"op": "rank", "as": "rank"}], "sort": [{"field": "count", "order": "descending"}]},
+        {"filter": "datum.rank <= 10"}
+      ],
+      "layer": [
+        /* Bar chart of top 10 countries */
+        {
+          "mark": {"type": "bar", "color": "#4C78A8", "cornerRadius": 3},
+          "encoding": {
+            "x": {"field": "states_name_en", "type": "ordinal", "sort": "-y", "title": "Country", "axis": {"labelAngle": -45}},
+            "y": {"field": "count", "type": "quantitative", "title": "Number of Sites"},
+            "tooltip": [
+              {"field": "states_name_en", "title": "Country"},
+              {"field": "count", "title": "Number of Sites"}
+            ]
+          }
+        },
+
+        /* Marker on top of the highest bar */
+        {
+          "transform": [{"filter": "datum.rank == 1"}],
+          "mark": {"type": "point", "shape": "triangle", "filled": true, "color": "#264653", "size": 120},
+          "encoding": {
+            "x": {"field": "states_name_en", "type": "ordinal"},
+            "y": {"field": "count", "type": "quantitative"}
+          }
+        },
+
+        /* Text label above the top bar */
+        {
+          "transform": [{"filter": "datum.rank == 1"}],
+          "mark": {"type": "text", "fontSize": 12, "fontWeight": 600, "color": "#264653", "dy": -8},
+          "encoding": {
+            "x": {"field": "states_name_en", "type": "ordinal"},
+            "y": {"field": "count", "type": "quantitative"},
+            "text": {"value": "Most Heritage Sites"}
+          }
+        }
+      ]
+    }
+
+  ]
+};
+
+vegaEmbed("#vis", spec, {actions:false});
+</script>
+</body>
+</html>
