@@ -140,55 +140,75 @@ const spec = {
       ]
     },
 
-    /* ---------- BAR CHART VISUALISATION ---------- */
+/* ---------- BAR CHART VISUALISATION (With Meaningful Annotation & Highlight) ---------- */
+{
+  "width": 900,
+  "height": 420,
+  "title": {
+    "text": "Top 10 Countries by Number of UNESCO Heritage Sites",
+    "subtitle": "Red dashed line shows global average; Top 3 countries highlighted"
+  },
+  "data": {
+    "url": "https://raw.githubusercontent.com/popozii/FIT3179A2/main/whc-sites-2025.csv"
+  },
+  "transform": [
+    {"aggregate": [{"op": "count", "as": "count"}], "groupby": ["states_name_en"]},
+    {"window": [{"op": "rank", "as": "rank"}], "sort": [{"field": "count", "order": "descending"}]},
+    {"filter": "datum.rank <= 10"}
+  ],
+  "layer": [
+    /* Main bar chart with conditional color (highlight Top 3) */
     {
-      "width": 900,
-      "height": 420,
-      "title": "Top 10 Countries by Number of UNESCO Heritage Sites",
-      "data": {
-        "url": "https://raw.githubusercontent.com/popozii/FIT3179A2/main/whc-sites-2025.csv"
-      },
+      "mark": {"type": "bar", "cornerRadius": 3},
+      "encoding": {
+        "x": {
+          "field": "states_name_en",
+          "type": "ordinal",
+          "sort": "-y",
+          "title": "Country",
+          "axis": {"labelAngle": -45}
+        },
+        "y": {"field": "count", "type": "quantitative", "title": "Number of Sites"},
+        "color": {
+          "condition": [
+            {"test": "datum.rank == 1", "value": "#e76f51"},  /* Top 1 = red */
+            {"test": "datum.rank == 2", "value": "#f4a261"},  /* Top 2 = orange */
+            {"test": "datum.rank == 3", "value": "#2a9d8f"}   /* Top 3 = teal */
+          ],
+          "value": "#4C78A8"  /* default for others */
+        },
+        "tooltip": [
+          {"field": "states_name_en", "title": "Country"},
+          {"field": "count", "title": "Number of Sites"}
+        ]
+      }
+    },
+
+    /* Average line annotation */
+    {
       "transform": [
-        {"aggregate": [{"op": "count", "as": "count"}], "groupby": ["states_name_en"]},
-        {"window": [{"op": "rank", "as": "rank"}], "sort": [{"field": "count", "order": "descending"}]},
-        {"filter": "datum.rank <= 10"}
+        {"aggregate": [{"op": "mean", "field": "count", "as": "avg_sites"}]}
       ],
-      "layer": [
-        /* Bar chart of top 10 countries */
-        {
-          "mark": {"type": "bar", "color": "#4C78A8", "cornerRadius": 3},
-          "encoding": {
-            "x": {"field": "states_name_en", "type": "ordinal", "sort": "-y", "title": "Country", "axis": {"labelAngle": -45}},
-            "y": {"field": "count", "type": "quantitative", "title": "Number of Sites"},
-            "tooltip": [
-              {"field": "states_name_en", "title": "Country"},
-              {"field": "count", "title": "Number of Sites"}
-            ]
-          }
-        },
+      "mark": {"type": "rule", "color": "#e63946", "strokeDash": [6,3], "strokeWidth": 2},
+      "encoding": {
+        "y": {"field": "avg_sites", "type": "quantitative"}
+      }
+    },
 
-        /* Marker on top of the highest bar */
-        {
-          "transform": [{"filter": "datum.rank == 1"}],
-          "mark": {"type": "point", "shape": "triangle", "filled": true, "color": "#264653", "size": 120},
-          "encoding": {
-            "x": {"field": "states_name_en", "type": "ordinal"},
-            "y": {"field": "count", "type": "quantitative"}
-          }
-        },
-
-        /* Text label above the top bar */
-        {
-          "transform": [{"filter": "datum.rank == 1"}],
-          "mark": {"type": "text", "fontSize": 12, "fontWeight": 600, "color": "#264653", "dy": -8},
-          "encoding": {
-            "x": {"field": "states_name_en", "type": "ordinal"},
-            "y": {"field": "count", "type": "quantitative"},
-            "text": {"value": "Most Heritage Sites"}
-          }
-        }
-      ]
+    /* Text label for the average line */
+    {
+      "transform": [
+        {"aggregate": [{"op": "mean", "field": "count", "as": "avg_sites"}]}
+      ],
+      "mark": {"type": "text", "align": "left", "dx": 5, "dy": -5, "fontSize": 12, "color": "#e63946", "fontWeight": "bold"},
+      "encoding": {
+        "y": {"field": "avg_sites", "type": "quantitative"},
+        "text": {"value": "Global Average"}
+      }
     }
+  ]
+}
+
 
   ]
 };
